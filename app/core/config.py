@@ -15,7 +15,8 @@ class Settings:
 
 def get_settings() -> Settings:
     gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    # Default to gemini-3.5-flash-lite which is available and has generous free-tier limits
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
     # Use project-local folders
     project_root = os.getenv("PROJECT_ROOT", os.getcwd())
@@ -28,4 +29,3 @@ def get_settings() -> Settings:
         faiss_index_dir=faiss_index_dir,
         uploads_dir=uploads_dir,
     )
-

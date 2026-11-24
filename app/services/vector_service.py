@@ -27,11 +27,16 @@ class VectorService:
     def build_index(self, pdf_bytes: bytes) -> Tuple[str, faiss.Index, List[str]]:
         doc_text = self._load_and_chunk(pdf_bytes)
         chunks = doc_text
+        if not chunks:
+            dim = 384
+            index = faiss.IndexFlatIP(dim)
+            return _sha256_bytes(pdf_bytes), index, []
+
         vectors = self.embedder.embed_texts(chunks)
         vectors = np.asarray(vectors).astype("float32")
 
-        dim = vectors.shape[1]
-        index = faiss.IndexFlatIP(dim)  # cosine via normalized embeddings (IP)
+        dim = vectors.shape[1] if vectors.ndim > 1 else 384
+        index = faiss.IndexFlatIP(dim)
         index.add(vectors)
         return _sha256_bytes(pdf_bytes), index, chunks
 
@@ -76,20 +81,28 @@ class VectorService:
             return doc_id, index, chunks
 
         chunks = chunk_text(text)
+        if not chunks:
+            dim = 384
+            index = faiss.IndexFlatIP(dim)
+            return doc_id, index, []
+
         vectors = self.embedder.embed_texts(chunks)
         vectors = np.asarray(vectors).astype("float32")
 
-        dim = vectors.shape[1]
+        dim = vectors.shape[1] if vectors.ndim > 1 else 384
         index = faiss.IndexFlatIP(dim)
         index.add(vectors)
         self.save_index(doc_id, index, chunks)
         return doc_id, index, chunks
 
     def query(self, question: str, index: faiss.Index, chunks: List[str], top_k: int = 5) -> List[str]:
+        if not chunks or index.ntotal == 0:
+            return []
+
         q_vec = self.embedder.embed_texts([question])
         q_vec = np.asarray(q_vec).astype("float32")
-        scores, idxs = index.search(q_vec, top_k)
-        # Return chunks by retrieved indices
+        scores, idxs = index.search(q_vec, min(top_k, index.ntotal))
+
         res: List[str] = []
         for i in idxs[0].tolist():
             if 0 <= i < len(chunks):
@@ -106,4 +119,3 @@ def build_or_load_index_for_upload(pdf_bytes: bytes) -> Tuple[str, faiss.Index, 
 
 def build_or_load_index_for_text(text: str, doc_id_seed: str) -> Tuple[str, faiss.Index, List[str]]:
     return vector_service_singleton.build_or_load_text(text, doc_id_seed)
-

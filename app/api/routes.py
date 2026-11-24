@@ -1,41 +1,84 @@
-from fastapi import APIRouter, UploadFile, File, Form
+import json
+from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 
-from app.services.rag_service import answer_with_rag, answer_with_rag_url
 from app.services.chat_service import answer_chat
-
-
+from app.services.rag_service import answer_with_rag_doc, answer_with_rag_url
 
 router = APIRouter()
 
 
+def _parse_history(raw_history: str) -> list:
+    if not raw_history:
+        return []
+    try:
+        parsed = json.loads(raw_history)
+        if isinstance(parsed, list):
+            return parsed
+    except Exception:
+        pass
+    return []
+
+
 @router.post("/api/chat", include_in_schema=True)
-def chat_endpoint(question: str = Form(...)):
+def chat_endpoint(question: str = Form(...), history: str = Form(default="[]")):
+    """Multi-turn conversational chat maintaining topic memory."""
+    try:
+        parsed_history = _parse_history(history)
+        answer = answer_chat(question, history=parsed_history)
+        return {"answer": answer}
+    except Exception as exc:
+        return {"answer": f"Error: {str(exc)}"}
 
-    answer = answer_chat(question)
-    return {"answer": answer}
 
-
+@router.post("/api/doc/ask")
+async def doc_ask_endpoint(
+    doc: UploadFile = File(...),
+    question: str = Form(...),
+    history: str = Form(default="[]"),
+):
+    """Document QA supporting PDF, TXT, and Markdown (.md) files with multi-turn history."""
+    try:
+        parsed_history = _parse_history(history)
+        answer, sources = await answer_with_rag_doc(doc, question, history=parsed_history)
+        return {"answer": answer, "sources": sources}
+    except Exception as exc:
+        return {"answer": f"Document processing error: {str(exc)}", "sources": []}
 
 
 @router.post("/api/pdf/ask")
-async def pdf_ask_endpoint(pdf: UploadFile = File(...), question: str = Form(...)):
-    # Build/load FAISS index for this upload and ask with RAG
-    answer, sources = await answer_with_rag(pdf, question)
-    return {"answer": answer, "sources": sources}
+async def pdf_ask_endpoint(
+    pdf: UploadFile = File(...),
+    question: str = Form(...),
+    history: str = Form(default="[]"),
+):
+    """PDF ask endpoint maintained for backwards-compatibility."""
+    try:
+        parsed_history = _parse_history(history)
+        answer, sources = await answer_with_rag_doc(pdf, question, history=parsed_history)
+        return {"answer": answer, "sources": sources}
+    except Exception as exc:
+        return {"answer": f"PDF processing error: {str(exc)}", "sources": []}
 
 
 @router.post("/api/url/ask")
-async def url_ask_endpoint(url: str = Form(...), question: str = Form(...)):
-    # Build/load FAISS index for this URL and ask with RAG
-    answer, sources = await answer_with_rag_url(url, question)
-    return {"answer": answer, "sources": sources}
+async def url_ask_endpoint(
+    url: str = Form(...),
+    question: str = Form(...),
+    history: str = Form(default="[]"),
+):
+    """Webpage URL QA with multi-turn conversation support."""
+    try:
+        parsed_history = _parse_history(history)
+        answer, sources = await answer_with_rag_url(url, question, history=parsed_history)
+        return {"answer": answer, "sources": sources}
+    except Exception as exc:
+        return {"answer": f"Webpage query error: {str(exc)}", "sources": []}
 
 
 @router.get("/debug/frontend")
 def debug_frontend():
-    # Quick sanity-check for static file sizes/content.
-    # Useful when the browser shows a white screen.
+    """Quick sanity-check for static file sizes/content."""
     import os
 
     idx_path = os.path.join(os.getcwd(), "frontend", "index.html")
@@ -50,12 +93,12 @@ def debug_frontend():
 
     try:
         idx_size = os.path.getsize(idx_path)
-    except Exception as e:
+    except Exception:
         idx_size = None
 
     try:
         js_size = os.path.getsize(js_path)
-    except Exception as e:
+    except Exception:
         js_size = None
 
     return JSONResponse(
@@ -64,5 +107,3 @@ def debug_frontend():
             "script_js": {"path": js_path, "size": js_size, "preview": read_preview(js_path)},
         }
     )
-
-

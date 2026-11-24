@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SearchGPT - Smart Search</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>AskFlow - Conversational AI & Document RAG</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,22 +19,15 @@
             background-color: #ffffff;
         }
         .search-shadow {
-            box-shadow: 0 2px 8px rgba(0,0,0,0.06), 0 8px 32px rgba(0,0,0,0.04);
-            transition: box-shadow 0.3s ease, transform 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06), 0 10px 30px rgba(0,0,0,0.05);
+            transition: box-shadow 0.25s ease, transform 0.25s ease;
         }
         .search-shadow:focus-within {
-            box-shadow: 0 4px 16px rgba(0,0,0,0.10), 0 12px 40px rgba(0,0,0,0.06);
+            box-shadow: 0 4px 18px rgba(0,0,0,0.10), 0 12px 42px rgba(0,0,0,0.08);
             transform: translateY(-1px);
         }
-        .link-card {
-            transition: all 0.25s ease;
-        }
-        .link-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-        }
         .gradient-text {
-            background: linear-gradient(135deg, #1a1a1a 0%, #4a4a4a 100%);
+            background: linear-gradient(135deg, #111827 0%, #4b5563 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -42,134 +38,162 @@
         .typing-dot:nth-child(2) { animation-delay: 0.2s; }
         .typing-dot:nth-child(3) { animation-delay: 0.4s; }
         @keyframes blink {
-            0%, 60%, 100% { opacity: 0.3; }
+            0%, 60%, 100% { opacity: 0.25; }
             30% { opacity: 1; }
-        }
-        .suggestion-tag {
-            transition: all 0.2s ease;
-        }
-        .suggestion-tag:hover {
-            background-color: #f5f5f5;
-            border-color: #d0d0d0;
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col bg-white">
+<body class="min-h-screen flex flex-col bg-white text-gray-900">
 
-    <!-- Navbar -->
-    <nav class="w-full flex items-center justify-between px-6 py-4 md:px-10 border-b border-gray-100">
-        <div class="flex items-center gap-2">
-            <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center">
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-20 w-full bg-white/90 backdrop-blur-md border-b border-gray-100 px-4 md:px-8 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 bg-black rounded-xl flex items-center justify-center shadow-xs">
                 <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
             </div>
-            <span class="text-lg font-bold tracking-tight text-black">SearchGPT</span>
+            <span class="text-lg font-bold tracking-tight text-black">AskFlow</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-full ml-1">
+                Chat
+            </span>
         </div>
-    </nav>
 
-    <!-- Main Content -->
-    <main class="flex-1 flex flex-col items-center justify-center px-6 py-12 md:py-20">
+        <div class="flex items-center gap-3">
+            <!-- New Chat / Topic Button -->
+            <button
+                id="newChatBtn"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-medium text-gray-700 hover:text-black hover:bg-gray-50 transition-colors shadow-2xs"
+                title="Start a new conversation topic"
+            >
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-gray-500"></i>
+                <span>New Topic</span>
+            </button>
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Online
+            </span>
+        </div>
+    </header>
 
-        <!-- Logo & Title -->
-        <div class="text-center mb-8 md:mb-12">
+    <!-- Hidden Native File Input for PDF, TXT, MD Documents -->
+    <input
+        type="file"
+        id="fileInput"
+        accept=".pdf,.txt,.text,.md,.markdown"
+        class="hidden"
+    />
+
+    <!-- Main Scrollable Area -->
+    <main class="flex-1 flex flex-col items-center justify-between px-4 md:px-6 w-full max-w-3xl mx-auto pb-44 pt-6">
+
+        <!-- Welcome Hero (Visible when thread is empty) -->
+        <div id="welcomeHero" class="flex-1 flex flex-col items-center justify-center text-center my-auto py-12">
             <div class="inline-flex items-center gap-3 mb-4">
-                <div class="w-12 h-12 md:w-14 md:h-14 bg-black rounded-2xl flex items-center justify-center shadow-lg">
-                    <i data-lucide="search" class="w-6 h-6 md:w-7 md:h-7 text-white"></i>
+                <div class="w-14 h-14 bg-black rounded-2xl flex items-center justify-center shadow-lg">
+                    <i data-lucide="search" class="w-7 h-7 text-white"></i>
                 </div>
             </div>
-            <h1 class="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight text-black mb-2">
-                Search<span class="gradient-text">GPT</span>
+            <h1 class="text-4xl md:text-6xl font-black tracking-tight text-black mb-3">
+                Ask<span class="gradient-text">Flow</span>
             </h1>
-            <p class="text-base md:text-lg text-gray-500 font-light max-w-md mx-auto leading-relaxed">
-                Ask anything. Get instant, intelligent answers powered by AI.
+            <p class="text-base text-gray-500 font-light max-w-md mx-auto leading-relaxed mb-6">
+                Conversational search with topic memory. Ask questions, explore follow-ups, or attach documents.
             </p>
-        </div>
 
-        <!-- Search Bar -->
-        <div class="w-full max-w-2xl mx-auto mb-6">
-            <div class="search-shadow bg-white border border-gray-200 rounded-2xl flex items-center gap-3 px-4 py-3 md:px-5 md:py-4 transition-all">
-                <i data-lucide="search" class="w-5 h-5 text-gray-400 flex-shrink-0"></i>
-                <input
-                    id="searchInput"
-                    type="text"
-                    placeholder="Search anything..."
-                    class="flex-1 bg-transparent text-black placeholder-gray-400 outline-none text-base md:text-lg font-light"
-                    autocomplete="off"
-                />
-                <div class="flex items-center gap-2 flex-shrink-0">
-                    <button id="linkBtn" class="p-2 rounded-full hover:bg-gray-100 transition-colors" title="Add Link Context">
-                        <i data-lucide="link" class="w-4 h-4 text-gray-500"></i>
-                    </button>
-                    <button id="clearBtn" class="p-2 rounded-full hover:bg-gray-100 transition-colors hidden" title="Clear">
-                        <i data-lucide="x" class="w-4 h-4 text-gray-400"></i>
-                    </button>
-                    <button id="searchBtn" class="bg-black text-white px-4 py-2 rounded-xl hover:bg-gray-800 transition-colors text-sm font-medium flex items-center gap-1.5">
-                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                        <span class="hidden sm:inline">Search</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- URL Input Panel (Slides/Toggles down) -->
-            <div id="urlPanel" class="hidden mt-3 p-4 bg-white border border-gray-200 rounded-xl flex flex-col gap-2 transition-all">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs text-gray-500 font-semibold uppercase tracking-wider">Ask Webpage Context (URL)</span>
-                    <button id="closeUrlPanel" class="text-gray-400 hover:text-black transition-colors" title="Close">
-                        <i data-lucide="x" class="w-4 h-4"></i>
-                    </button>
-                </div>
-                <div class="flex gap-2">
-                    <input
-                        id="urlInput"
-                        type="url"
-                        placeholder="https://example.com/article"
-                        class="flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-black outline-none focus:border-black transition-colors"
-                    />
-                    <button id="addUrlBtn" class="bg-black text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors text-sm font-medium">
-                        Add Context
-                    </button>
-                </div>
-                <div id="urlFeedback" class="hidden text-xs font-medium mt-1 text-gray-500"></div>
-            </div>
-
-            <!-- Active Context Pill -->
-            <div id="activeContextPill" class="hidden mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 border border-gray-200 rounded-full text-xs text-gray-700">
-                <i data-lucide="link" class="w-3 h-3 text-black"></i>
-                <span class="font-medium">Active Webpage:</span>
-                <span id="activeContextUrl" class="truncate max-w-[250px] font-semibold text-black"></span>
-                <button id="clearContextBtn" class="p-0.5 rounded-full hover:bg-gray-200 transition-colors ml-1" title="Clear context">
-                    <i data-lucide="x" class="w-3 h-3 text-gray-500 hover:text-black"></i>
+            <!-- Starter Prompt Chips -->
+            <div class="flex flex-wrap items-center justify-center gap-2 max-w-lg">
+                <button type="button" class="starter-chip px-3.5 py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl text-xs text-gray-700 transition-colors text-left cursor-pointer">
+                    Explain quantum computing simply
+                </button>
+                <button type="button" class="starter-chip px-3.5 py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl text-xs text-gray-700 transition-colors text-left cursor-pointer">
+                    Attach a PDF & ask questions
+                </button>
+                <button type="button" class="starter-chip px-3.5 py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl text-xs text-gray-700 transition-colors text-left cursor-pointer">
+                    How does FAISS vector search work?
                 </button>
             </div>
-
-            <!-- AI Suggestion -->
-            <div id="aiSuggestion" class="hidden mt-3 px-4 py-2.5 bg-gray-50 border border-gray-100 rounded-xl text-sm text-gray-600 flex items-center gap-2">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-black"></i>
-                <span id="suggestionText">AI-powered results loading...</span>
-                <span class="flex gap-0.5 ml-1">
-                    <span class="typing-dot w-1 h-1 bg-gray-400 rounded-full inline-block"></span>
-                    <span class="typing-dot w-1 h-1 bg-gray-400 rounded-full inline-block"></span>
-                    <span class="typing-dot w-1 h-1 bg-gray-400 rounded-full inline-block"></span>
-                </span>
-            </div>
         </div>
+
+        <!-- Chat Stream (Appends multi-turn messages) -->
+        <div id="chatStream" class="hidden w-full space-y-6 pt-4 pb-2"></div>
+
+        <!-- Loading / Typing Indicator -->
+        <div id="typingIndicator" class="hidden w-full flex items-center gap-3 px-4 py-3 bg-gray-50 border border-gray-100 rounded-2xl text-xs text-gray-500 mt-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-black animate-spin"></i>
+            <span id="typingText">Thinking...</span>
+            <span class="flex gap-1 ml-1">
+                <span class="typing-dot w-1.5 h-1.5 bg-gray-400 rounded-full inline-block"></span>
+                <span class="typing-dot w-1.5 h-1.5 bg-gray-400 rounded-full inline-block"></span>
+                <span class="typing-dot w-1.5 h-1.5 bg-gray-400 rounded-full inline-block"></span>
+            </span>
+        </div>
+
+        <!-- Inline Error Banner -->
+        <div id="errorBanner" class="hidden w-full mt-3 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium"></div>
 
     </main>
 
-    <!-- Footer -->
-    <footer class="w-full border-t border-gray-100 px-6 py-4 md:px-10 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <p class="text-xs text-gray-400">© 2024 SearchGPT. All rights reserved.</p>
-        <div class="flex items-center gap-5">
-            <a href="#" class="text-xs text-gray-400 hover:text-black transition-colors">Privacy</a>
-            <a href="#" class="text-xs text-gray-400 hover:text-black transition-colors">Terms</a>
-            <a href="#" class="text-xs text-gray-400 hover:text-black transition-colors">Contact</a>
+    <!-- Bottom Pinned Search / Chat Bar -->
+    <div class="fixed bottom-0 left-0 right-0 z-10 bg-gradient-to-t from-white via-white/95 to-transparent pt-6 pb-6 px-4">
+        <div class="w-full max-w-2xl mx-auto">
+            
+            <!-- Attached File Pill (Stays active across follow-up questions) -->
+            <div id="attachedFilePill" class="hidden mb-2 inline-flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-full text-xs text-blue-900 shadow-2xs">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span class="font-medium text-blue-700">Active Doc:</span>
+                <span id="attachedFileName" class="font-semibold truncate max-w-[220px]">document.pdf</span>
+                <span id="attachedFileSize" class="text-blue-500 text-[10px]"></span>
+                <button id="removeFileBtn" type="button" class="p-0.5 rounded-full hover:bg-blue-200 transition-colors text-blue-600 ml-0.5 cursor-pointer" title="Remove attachment">
+                    <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+            </div>
+
+            <!-- Form Wrapper for Reliable Enter & Submit Handling -->
+            <form id="chatForm" onsubmit="event.preventDefault(); return false;" class="search-shadow bg-white border border-gray-200 rounded-2xl flex items-center gap-2 px-3 py-2.5 md:px-4 md:py-3 transition-all">
+                
+                <!-- Plus (+) Button for Attaching PDF / TXT / MD -->
+                <button
+                    id="attachBtn"
+                    type="button"
+                    class="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 active:scale-95 text-gray-600 hover:text-black transition-all flex items-center justify-center flex-shrink-0 cursor-pointer"
+                    title="Attach PDF, TXT, or Markdown document"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
+                </button>
+
+                <!-- Input Field -->
+                <input
+                    id="searchInput"
+                    type="text"
+                    placeholder="Ask anything or ask a follow-up question..."
+                    class="flex-1 bg-transparent text-black placeholder-gray-400 outline-none text-sm md:text-base font-light px-1"
+                    autocomplete="off"
+                />
+
+                <!-- Controls -->
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <button id="clearBtn" type="button" class="p-2 rounded-full hover:bg-gray-100 transition-colors hidden cursor-pointer" title="Clear input">
+                        <i data-lucide="x" class="w-4 h-4 text-gray-400"></i>
+                    </button>
+                    <button id="searchBtn" type="button" class="bg-black text-white w-9 h-9 rounded-xl hover:bg-gray-800 transition-all flex items-center justify-center shadow-sm cursor-pointer" title="Send message">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
+                    </button>
+                </div>
+            </form>
+
+            <p class="text-[11px] text-gray-400 text-center mt-2 font-light">
+                AskFlow maintains topic context across turns. Press Enter to send.
+            </p>
         </div>
-    </footer>
+    </div>
 
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
-        lucide.createIcons();
+        try {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        } catch (_) {}
     </script>
-    <script src="script.js"></script>
+    <script src="script.js?v=3.1"></script>
 </body>
 </html>
-

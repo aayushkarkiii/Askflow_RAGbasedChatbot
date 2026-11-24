@@ -6,7 +6,7 @@ from app.api.routes import router
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="SearchGPT")
+    app = FastAPI(title="AskFlow")
 
 
     app.add_middleware(
@@ -16,6 +16,16 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def add_no_cache_headers(request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.endswith((".html", ".js", ".css")):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        return response
 
     # Include API routes BEFORE mounting static files at `/`.
     # This prevents route matching issues where `/api/*` may be handled by static/fallback.

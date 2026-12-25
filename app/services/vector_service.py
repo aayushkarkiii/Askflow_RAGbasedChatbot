@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import tempfile
+from threading import Lock
 from typing import List, Tuple
 
 import faiss
@@ -19,6 +21,7 @@ class VectorService:
     def __init__(self):
         self.settings = get_settings()
         self.embedder = EmbeddingService()
+        self._cache_lock = Lock()
 
     def _index_paths(self, doc_id: str) -> Tuple[str, str]:
         base = os.path.join(self.settings.faiss_index_dir, doc_id)
@@ -49,9 +52,14 @@ class VectorService:
     def save_index(self, doc_id: str, index: faiss.Index, chunks: List[str]):
         os.makedirs(self.settings.faiss_index_dir, exist_ok=True)
         index_path, meta_path = self._index_paths(doc_id)
-        faiss.write_index(index, index_path)
-        with open(meta_path, "w", encoding="utf-8") as f:
-            json.dump({"chunks": chunks}, f, ensure_ascii=False)
+        with tempfile.TemporaryDirectory(dir=self.settings.faiss_index_dir) as tmp:
+            staged_index = os.path.join(tmp, "index")
+            staged_meta = os.path.join(tmp, "meta")
+            faiss.write_index(index, staged_index)
+            with open(staged_meta, "w", encoding="utf-8") as f:
+                json.dump({"chunks": chunks}, f, ensure_ascii=False)
+            os.replace(staged_index, index_path)
+            os.replace(staged_meta, meta_path)
 
     def load_index(self, doc_id: str) -> Tuple[faiss.Index, List[str]]:
         index_path, meta_path = self._index_paths(doc_id)
@@ -73,6 +81,10 @@ class VectorService:
         return doc_id, index, chunks
 
     def build_or_load_text(self, text: str, doc_id_seed: str) -> Tuple[str, faiss.Index, List[str]]:
+        with self._cache_lock:
+            return self._build_or_load_text(text, doc_id_seed)
+
+    def _build_or_load_text(self, text, doc_id_seed):
         doc_id = hashlib.sha256(doc_id_seed.encode("utf-8")).hexdigest()
         index_path, meta_path = self._index_paths(doc_id)
 
@@ -119,3 +131,4 @@ def build_or_load_index_for_upload(pdf_bytes: bytes) -> Tuple[str, faiss.Index, 
 
 def build_or_load_index_for_text(text: str, doc_id_seed: str) -> Tuple[str, faiss.Index, List[str]]:
     return vector_service_singleton.build_or_load_text(text, doc_id_seed)
+

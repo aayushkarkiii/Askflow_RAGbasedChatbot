@@ -4,13 +4,14 @@ import pymupdf as fitz
 
 
 def extract_pdf_text(pdf_bytes: bytes) -> str:
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     parts: List[str] = []
-    for page in doc:
-        text = page.get_text("text") or ""
-        text = text.strip()
-        if text:
-            parts.append(text)
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        if len(doc) > 200:
+            raise ValueError("PDF exceeds 200 pages.")
+        for page in doc:
+            text = (page.get_text("text") or "").strip()
+            if text:
+                parts.append(text)
     return "\n\n".join(parts).strip()
 
 
@@ -32,4 +33,5 @@ def chunk_text(text: str, chunk_size: int = 800, chunk_overlap: int = 150) -> Li
         if start < 0:
             start = 0
     return chunks
+
 

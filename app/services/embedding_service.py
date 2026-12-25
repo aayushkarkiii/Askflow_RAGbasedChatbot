@@ -1,11 +1,12 @@
 from typing import List
 
-import torch
-from sentence_transformers import SentenceTransformer
+from threading import Lock
 
 
 def _get_optimal_device() -> str:
     """Determine the optimal PyTorch device, falling back to CPU if CUDA CC is unsupported."""
+    import torch
+
     if not torch.cuda.is_available():
         return "cpu"
     try:
@@ -21,9 +22,14 @@ def _get_optimal_device() -> str:
 class EmbeddingService:
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2"):
         self.model_name = model_name
-        self.device = _get_optimal_device()
-        self._model = SentenceTransformer(model_name, device=self.device)
+        self._model = None
+        self._lock = Lock()
 
     def embed_texts(self, texts: List[str]):
         # Returns np.ndarray [n, dim]
-        return self._model.encode(texts, normalize_embeddings=True)
+        with self._lock:
+            if self._model is None:
+                from sentence_transformers import SentenceTransformer
+                self._model = SentenceTransformer(self.model_name, device=_get_optimal_device())
+            return self._model.encode(texts, normalize_embeddings=True)
+

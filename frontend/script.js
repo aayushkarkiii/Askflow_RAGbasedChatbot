@@ -72,6 +72,23 @@ async function callDocAsk(file, question, history = []) {
   return res.json();
 }
 
+function isImage(file) {
+  return file && /\.(png|jpe?g|webp)$/i.test(file.name);
+}
+
+async function callAgent(file, question) {
+  const form = new FormData();
+  form.append('question', question);
+  if (file) form.append(isImage(file) ? 'image' : 'doc', file);
+  const res = await fetch('/api/agent', {method: 'POST', body: form});
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(typeof body.detail === 'string' ? body.detail : 'Agent request failed.');
+  }
+  const data = await res.json();
+  return {...data, sources: (data.citations || []).map(c => c.text)};
+}
+
 function showError(msg) {
   const banner = document.getElementById('errorBanner');
   if (!banner) return;
@@ -242,7 +259,9 @@ async function handleSendMessage(queryText) {
 
   try {
     let data;
-    if (attachedFile) {
+    if (document.getElementById("agentMode")?.checked || isImage(attachedFile)) {
+      data = await callAgent(attachedFile, q);
+    } else if (attachedFile) {
       data = await callDocAsk(attachedFile, q, conversationHistory);
     } else {
       data = await callChat(q, conversationHistory);
@@ -299,11 +318,11 @@ function resetConversation() {
 function handleFileSelection(file) {
   if (!file) return;
 
-  const validExtensions = ['.pdf', '.txt', '.text', '.md', '.markdown'];
+  const validExtensions = ['.pdf', '.txt', '.text', '.md', '.markdown', '.png', '.jpg', '.jpeg', '.webp'];
   const ext = '.' + file.name.split('.').pop().toLowerCase();
 
   if (!validExtensions.includes(ext)) {
-    showError(`Unsupported format '${ext}'. Please choose a .pdf, .txt, or .md file.`);
+    showError(`Unsupported format '${ext}'. Please choose a document or PNG, JPEG, or WebP image.`);
     return;
   }
 
@@ -431,3 +450,4 @@ if (document.readyState === 'loading') {
 } else {
   initAskFlow();
 }
+

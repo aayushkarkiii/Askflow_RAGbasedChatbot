@@ -43,7 +43,7 @@ def generate_answer(prompt: str, system_instruction: Optional[str] = None) -> st
     for model_name in models_to_try:
         try:
             model = _get_genai_model(model_name, system_instruction=system_instruction)
-            resp = model.generate_content(prompt)
+            resp = model.generate_content(prompt, request_options={"timeout": 30})
             return getattr(resp, "text", "").strip()
         except Exception as exc:
             last_error = exc
@@ -81,7 +81,7 @@ def generate_chat_answer(
         try:
             model = _get_genai_model(model_name, system_instruction=system_instruction)
             chat = model.start_chat(history=formatted_history)
-            resp = chat.send_message(current_message)
+            resp = chat.send_message(current_message, request_options={"timeout": 30})
             return getattr(resp, "text", "").strip()
         except Exception as exc:
             last_error = exc
@@ -99,3 +99,4 @@ def generate_chat_answer(
             )
         raise last_error
     return ""
+

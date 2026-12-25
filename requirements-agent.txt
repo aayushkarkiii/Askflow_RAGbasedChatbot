@@ -1,0 +1,4 @@
+# Install into the existing uv environment only when agent functionality is needed.
+langchain-core==0.3.40
+langgraph==0.2.76
+pillow>=10.4,<13

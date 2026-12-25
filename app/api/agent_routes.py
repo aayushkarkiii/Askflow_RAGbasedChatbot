@@ -60,8 +60,8 @@ async def agent_endpoint(question: str = Form(..., min_length=1, max_length=4000
         raise
     except ValueError:
         raise HTTPException(422, "Invalid or unreadable input.")
-    except Exception:
-        logger.warning("Agent execution failed")
+    except Exception as exc:
+        logger.warning("Agent execution failed (%s)", type(exc).__name__)
         raise HTTPException(502, "Agent provider or retrieval failed.")
 
 
@@ -89,6 +89,7 @@ async def submit_ticket(ticket: Ticket, authorization: str = Header(default=""))
         async with httpx.AsyncClient(timeout=15, follow_redirects=False, trust_env=False) as client:
             response = await client.post(webhook, json=ticket.model_dump(exclude={"approved"}), headers=headers)
             response.raise_for_status()
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
+        logger.warning("Automation delivery failed (%s)", type(exc).__name__)
         raise HTTPException(502, "Automation delivery failed.")
     return {"status": "submitted"}

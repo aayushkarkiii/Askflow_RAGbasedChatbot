@@ -33,8 +33,8 @@ def chat_endpoint(question: str = Form(..., min_length=1, max_length=4000), hist
         return {"answer": answer}
     except ValueError:
         raise HTTPException(422, "Invalid or unreadable input.")
-    except Exception:
-        logger.warning("AskFlow request failed")
+    except Exception as exc:
+        logger.warning("AskFlow /api/chat request failed (%s)", type(exc).__name__)
         raise HTTPException(502, "Provider or processing failed.")
 
 
@@ -51,8 +51,8 @@ async def doc_ask_endpoint(
         return {"answer": answer, "sources": sources}
     except ValueError:
         raise HTTPException(422, "Invalid or unreadable input.")
-    except Exception:
-        logger.warning("AskFlow request failed")
+    except Exception as exc:
+        logger.warning("AskFlow /api/doc/ask request failed (%s)", type(exc).__name__)
         raise HTTPException(502, "Provider or processing failed.")
 
 
@@ -69,8 +69,8 @@ async def pdf_ask_endpoint(
         return {"answer": answer, "sources": sources}
     except ValueError:
         raise HTTPException(422, "Invalid or unreadable input.")
-    except Exception:
-        logger.warning("AskFlow request failed")
+    except Exception as exc:
+        logger.warning("AskFlow /api/pdf/ask request failed (%s)", type(exc).__name__)
         raise HTTPException(502, "Provider or processing failed.")
 
 
@@ -87,8 +87,8 @@ async def url_ask_endpoint(
         return {"answer": answer, "sources": sources}
     except ValueError:
         raise HTTPException(422, "Invalid or unreadable input.")
-    except Exception:
-        logger.warning("AskFlow request failed")
+    except Exception as exc:
+        logger.warning("AskFlow /api/url/ask request failed (%s)", type(exc).__name__)
         raise HTTPException(502, "Provider or processing failed.")
 
 

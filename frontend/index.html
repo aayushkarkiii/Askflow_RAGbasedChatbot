@@ -78,7 +78,7 @@
     <input
         type="file"
         id="fileInput"
-        accept=".pdf,.txt,.text,.md,.markdown"
+        accept=".pdf,.txt,.text,.md,.markdown,.png,.jpg,.jpeg,.webp"
         class="hidden"
     />
 
@@ -155,7 +155,7 @@
                     id="attachBtn"
                     type="button"
                     class="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 active:scale-95 text-gray-600 hover:text-black transition-all flex items-center justify-center flex-shrink-0 cursor-pointer"
-                    title="Attach PDF, TXT, or Markdown document"
+                    title="Attach a document or image"
                 >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
                 </button>
@@ -180,6 +180,7 @@
                 </div>
             </form>
 
+            <label class="flex items-center justify-center gap-2 text-xs text-gray-600 mt-2"><input id="agentMode" type="checkbox" /> Agent mode (optional; images and tool calling)</label>
             <p class="text-[11px] text-gray-400 text-center mt-2 font-light">
                 AskFlow maintains topic context across turns. Press Enter to send.
             </p>
@@ -197,3 +198,4 @@
     <script src="script.js?v=3.1"></script>
 </body>
 </html>
+

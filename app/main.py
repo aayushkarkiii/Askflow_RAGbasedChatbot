@@ -1,8 +1,11 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
+from app.api.agent_routes import router as agent_router
 
 
 def create_app() -> FastAPI:
@@ -11,8 +14,8 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
+        allow_origins=[x.strip() for x in os.getenv("ASKFLOW_CORS_ORIGINS", "").split(",") if x.strip()],
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -30,6 +33,7 @@ def create_app() -> FastAPI:
     # Include API routes BEFORE mounting static files at `/`.
     # This prevents route matching issues where `/api/*` may be handled by static/fallback.
     app.include_router(router)
+    app.include_router(agent_router)
     app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
 
 
@@ -39,4 +43,5 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
 

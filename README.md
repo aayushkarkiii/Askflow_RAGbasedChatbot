@@ -143,9 +143,9 @@ flowchart TD
 
 Provides API-level RAG over live webpages (`POST /api/url/ask`). Note: This pipeline is exposed as a backend endpoint and is not wired into the minimalist chat UI.
 
-1. `url_service.extract_url_text()` normalizes the URL scheme (`https://` if missing) and performs an async `httpx.AsyncClient.get()` request (`timeout=15.0s`, `follow_redirects=True`) using browser-like headers.
+1. `url_service.extract_url_text()` normalizes the URL scheme (`https://` if missing) and performs an async `httpx.AsyncClient.get()` request (`timeout=15.0s`, `follow_redirects=False (validated redirects handled manually)`) using browser-like headers.
 2. `HTMLStripper` (`html.parser.HTMLParser` subclass) strips non-visible tags (`script`, `style`, `head`, `title`, `noscript`, `svg`, `iframe`) and requires at least 15 characters of readable body text (returning descriptive errors for 403/404/5xx, timeouts, or client-rendered SPAs).
-3. `rag_service.answer_with_rag_url()` indexes/loads chunks from `data/vectorstore/` using `doc_id_seed=url`, retrieves the top 5 chunks, and generates a grounded multi-turn answer via `generate_chat_answer()`.
+3. `rag_service.answer_with_rag_url()` indexes/loads chunks from `data/vectorstore/` using a hash of the extracted webpage content, retrieves the top 5 chunks, and generates a grounded multi-turn answer via `generate_chat_answer()`.
 
 ```mermaid
 sequenceDiagram
@@ -162,7 +162,7 @@ sequenceDiagram
     RAG->>URL: extract_url_text(url)
     URL->>URL: normalize_url -> httpx GET -> HTMLStripper
     URL-->>RAG: Extracted visible webpage text
-    RAG->>Vec: build_or_load_index_for_text(text, doc_id_seed=url)
+    RAG->>Vec: build_or_load_index_for_text(text, content hash)
     Vec-->>RAG: FAISS IndexFlatIP + chunks
     RAG->>Vec: query(question, top_k=5)
     Vec-->>RAG: Top-5 passages
@@ -212,7 +212,7 @@ sequenceDiagram
 ## 6. Directory Structure
 
 ```text
-SearchGPT/
+Askflow_RAGbasedChatbot/
 |-- app/
 |   |-- main.py                  # FastAPI factory (AskFlow), CORS, no-cache middleware, static mount
 |   |-- api/
@@ -251,7 +251,7 @@ SearchGPT/
 
 ### 1. Install Dependencies
 ```bash
-cd SearchGPT
+cd Askflow_RAGbasedChatbot
 uv sync
 ```
 
@@ -290,3 +290,97 @@ curl -X POST http://127.0.0.1:8000/api/url/ask \
   -d "question=What is this page about?" \
   -d "history=[]"
 ```
+
+
+## 8. Optional agent MVP (LangChain + LangGraph)
+
+The original chat, PDF, document and URL endpoints remain available with the same
+successful response shapes. The original browser chat remains the default.
+Agent mode is **request-scoped** (not a persistent conversation); selecting an
+image automatically uses it. This prototype is designed for local use.
+
+### Setup
+
+```bash
+uv sync
+uv pip install -r requirements-agent.txt
+uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Use your existing `.env` with a Gemini key and a Gemini model supporting function
+calling and image input (configure `GEMINI_MODEL`). The extra requirements are
+intentionally separate from the existing `uv.lock`; re-install after a clean
+`uv sync`. No new vector database or local LLM is required.
+
+```bash
+curl -X POST localhost:8000/api/agent -F 'question=Summarize this document' -F 'doc=@notes.pdf'
+curl -X POST localhost:8000/api/agent -F 'question=Describe this image' -F 'image=@photo.png'
+curl -X POST localhost:8000/api/agent -F 'question=Compare these inputs' -F 'doc=@notes.pdf' -F 'image=@photo.png'
+curl -X POST localhost:8000/api/agent -F 'question=Summarize the page' -F 'url=https://example.com'
+```
+
+The graph lets Gemini select request-scoped LangChain retrieval and vision tools,
+executes only allowlisted tools, sends tool results back to Gemini and repeats
+until a final answer or a four-call budget. Responses include answer, citations
+and tool names. Retrieved passages are evidence, not authority; prompt injection
+cannot be fully eliminated. The model cannot access arbitrary files or trigger writes.
+
+### Optional n8n integration
+
+Create an n8n workflow with a POST Webhook node (path `askflow-ticket`), validate
+the incoming title/description, and connect your chosen ticket destination or
+a local demo output. Configure n8n webhook authentication if available. Set the
+server-owned `N8N_WEBHOOK_URL`, `ASKFLOW_AUTOMATION_TOKEN` and optionally
+`N8N_WEBHOOK_TOKEN` in .env. The endpoint is disabled unless configured.
+
+```bash
+curl -X POST localhost:8000/api/automation/ticket \
+  -H "Authorization: Bearer ${ASKFLOW_AUTOMATION_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Demo issue","description":"Test ticket","approved":true}'
+```
+
+Explicit approval and the bearer token are required. This is deliberately not a
+model-controlled tool. A successful response confirms the webhook accepted the
+request, not that a downstream ticket was created. Use a test workflow first.
+
+### Optional MCP integration
+
+Run the read-only MCP adapter in a **separate** environment (avoids changing the
+base project's pinned Pydantic version):
+
+```bash
+uv run --no-project --with 'mcp>=1.6,<2' --with httpx python integrations/mcp_server.py
+```
+
+Configure an MCP client to launch the above command over stdio from the repository
+root. Start AskFlow first; default target is `http://127.0.0.1:8000` and can be
+changed via `ASKFLOW_BASE_URL`. Exposes `ask_webpage` and `ask_chat`; the adapter
+does not expose ticket submission or arbitrary filesystem access.
+
+### Reliability and security
+
+- URL requests validate DNS at each redirect, connect to the validated public IP
+  with original Host/TLS SNI, reject nonstandard ports and private destinations,
+  disable environment proxies, and bound transfer size and total time. Also
+  enforce network egress controls before deploying on a public host.
+- Document/image reads are limited to 10 MiB; PDF processing to 200 pages; text
+  to 500,000 characters. Configure reverse-proxy request limits for public use.
+- Content-addressed FAISS cache invalidates changed webpages; embedding model loads
+  lazily and cache build is serialized within one process. Use a trusted
+  local vectorstore; cache eviction and multiprocess coordination remain future work.
+- Provider failures return generic HTTP errors instead of raw exception details.
+  CORS defaults to same-origin; set comma-separated ASKFLOW_CORS_ORIGINS if needed.
+- Public deployment requires authentication, rate limiting, storage isolation and
+  tighter infrastructure controls. No full penetration test has been performed.
+
+### Tests
+
+```bash
+uv pip install -r requirements-agent.txt
+uv run --no-sync pytest -q tests
+```
+
+Tests use fake model responses and a deterministic FAISS embedding stub; no API
+key is needed. Live Gemini image/tool calls, external webhook delivery, browser
+interaction and end-to-end MCP client interoperability require manual testing.
